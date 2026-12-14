@@ -9,6 +9,10 @@
             "entry": "nodes/nodeN/main.js"
         },
         {
+            "id": "nodeN-test",
+            "entry": "nodes/nodeN-optimitzat/main.js"
+        },
+        {
             "id": "Node∫",
             "entry": "nodes/node∫/main.js"
         }
