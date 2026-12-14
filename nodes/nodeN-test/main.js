@@ -2207,6 +2207,30 @@ function startTrackedSource(
 // START AUDIO
 // ============================================================
 
+const audioDebugPanel = document.createElement("pre");
+Object.assign(audioDebugPanel.style, {
+  position: "fixed",
+  left: "8px",
+  right: "8px",
+  bottom: "8px",
+  zIndex: "9999",
+  margin: "0",
+  padding: "10px",
+  color: "#fff",
+  background: "rgba(0, 0, 0, 0.85)",
+  font: "12px/1.4 monospace",
+  whiteSpace: "pre-wrap",
+  overflowWrap: "anywhere",
+  pointerEvents: "none"
+});
+audioDebugPanel.textContent = "Audio: esperando toque";
+document.body.append(audioDebugPanel);
+
+function showAudioDebug(message, error) {
+  audioDebugPanel.textContent = error
+    ? `${message}\n${error.name || "Error"}: ${error.message || String(error)}`
+    : message;
+}
 async function startAudio() {
 
     if (audio) {
@@ -2290,9 +2314,23 @@ async function startAudio() {
         ctx =
             new AudioContext();
 
+         showAudioDebug(`Contexto creado: ${ctx.state} · ${ctx.sampleRate} Hz`);
+ctx.addEventListener("statechange", () => {
+  showAudioDebug(`AudioContext: ${ctx.state} · ${ctx.sampleRate} Hz`);
+});
+showAudioDebug("Solicitando resume()…");
 
         await ctx.resume();
 
+        showAudioDebug(`resume() resuelto: ${ctx.state} · ${ctx.sampleRate} Hz`);
+
+
+        ctx.addEventListener("statechange", () => {
+  if (audio === ctx) {
+    showAudioDebug(`AudioContext ${ctx.state} · ${ctx.sampleRate} Hz`);
+  }
+});
+showAudioDebug(`Creado: ${ctx.state} · ${ctx.sampleRate} Hz`);
 
         // ----------------------------------------------------
         // OUTPUT
@@ -2852,6 +2890,7 @@ async function startAudio() {
             )
             .catch(
                 error => {
+                    showAudioDebug("Falló el inicio del audio", error);
 
                     console.error(
                         "Reverb buffer creation failed:",
@@ -5425,6 +5464,9 @@ window.addEventListener(
 window.addEventListener(
     "pointerdown",
     () => {
+
+
+        showAudioDebug("pointerdown recibido");
 
         void startAudio();
 
