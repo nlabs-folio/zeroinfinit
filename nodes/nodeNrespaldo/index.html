@@ -69,14 +69,25 @@
 
         <div
             id="threshold"
-            aria-hidden="true"
+            aria-live="polite"
+            aria-atomic="true"
         >
 
-            <div
-                id="threshold-symbol"
-            >
-                
-            </div>
+            <section id="audio-panel">
+
+                <div id="threshold-symbol">∞</div>
+
+                <button
+                    id="audio-start"
+                    type="button"
+                    aria-label="Iniciar o reintentar el audio"
+                >
+                    Iniciar / reintentar audio
+                </button>
+
+                <p id="audio-status">Audio: esperando un toque</p>
+
+            </section>
 
         </div>
 
