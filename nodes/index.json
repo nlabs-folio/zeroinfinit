@@ -13,6 +13,10 @@
             "entry": "nodes/nodeN-test/main.js"
         },
         {
+            "id": "nodeNrevisió",
+            "entry": "nodes/nodeNrevisió/main.js"
+        },
+        {
             "id": "Node∫",
             "entry": "nodes/node∫/main.js"
         }
