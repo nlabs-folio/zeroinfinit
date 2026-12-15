@@ -1802,6 +1802,96 @@ let audioStarting =
     false;
 
 
+const audioStatusElement =
+    document.getElementById(
+        "audio-status"
+    );
+
+const audioStartButton =
+    document.getElementById(
+        "audio-start"
+    );
+
+const audioThreshold =
+    document.getElementById(
+        "threshold"
+    );
+
+
+function showAudioDebug(
+    message,
+    error = null
+) {
+
+    if (audioStatusElement) {
+
+        audioStatusElement.textContent =
+            error
+                ? `${message}: ${error.name || "Error"} — ${error.message || String(error)}`
+                : message;
+
+    }
+
+
+    if (audioStartButton) {
+
+        audioStartButton.textContent =
+            audio?.state === "running"
+                ? "Audio iniciado"
+                : "Iniciar / reintentar audio";
+
+    }
+
+
+    if (error) {
+
+        console.error(
+            message,
+            error
+        );
+
+    }
+
+}
+
+
+function onAudioStateChange(
+    ctx
+) {
+
+    if (ctx.state === "running") {
+
+        if (audio === ctx) {
+
+            showAudioDebug(
+                `Audio activo · ${ctx.sampleRate} Hz`
+            );
+
+            audioThreshold?.classList.add(
+                "audio-ready"
+            );
+
+        }
+        else {
+
+            showAudioDebug(
+                `AudioContext activo · ${ctx.sampleRate} Hz; finalizando síntesis`
+            );
+
+        }
+
+        return;
+
+    }
+
+
+    showAudioDebug(
+        `AudioContext: ${ctx.state} · ${ctx.sampleRate} Hz`
+    );
+
+}
+
+
 // ============================================================
 // AUDIO CLOCK
 // ============================================================
@@ -2126,26 +2216,87 @@ function createReverbBuffer(
 
 async function startAudio() {
 
+    if (
+        audio &&
+        audio.state ===
+        "closed"
+    ) {
+
+        audio =
+            null;
+
+    }
+
+
     if (audio) {
+
+        if (
+            audio.state ===
+            "running"
+        ) {
+
+            onAudioStateChange(
+                audio
+            );
+
+            return;
+
+        }
+
 
         if (
             audio.state ===
             "suspended"
         ) {
 
+            const existingContext =
+                audio;
+
+
+            showAudioDebug(
+                `Reintentando audio · estado=${existingContext.state}`
+            );
+
+
             try {
 
-                await audio.resume();
+                await existingContext.resume();
+
+
+                if (
+                    existingContext.state ===
+                    "running"
+                ) {
+
+                    onAudioStateChange(
+                        existingContext
+                    );
+
+                }
+                else {
+
+                    showAudioDebug(
+                        `resume() terminó · estado=${existingContext.state}`
+                    );
+
+                }
 
             }
             catch (error) {
 
-                console.warn(
-                    "Audio resume failed",
+                showAudioDebug(
+                    "No se pudo reanudar el audio",
                     error
                 );
 
             }
+
+        }
+        else {
+
+            showAudioDebug(
+                `AudioContext no disponible · estado=${audio.state}`
+            );
 
         }
 
@@ -2155,7 +2306,13 @@ async function startAudio() {
 
 
     if (audioStarting) {
+
+        showAudioDebug(
+            "Inicialización de audio en curso"
+        );
+
         return;
+
     }
 
 
@@ -2170,8 +2327,8 @@ async function startAudio() {
 
     if (!AudioContext) {
 
-        console.warn(
-            "Web Audio API no disponible"
+        showAudioDebug(
+            "Este navegador no ofrece Web Audio API"
         );
 
         audioStarting =
@@ -2182,22 +2339,33 @@ async function startAudio() {
     }
 
 
-    const ctx =
-        new AudioContext();
-
+    let ctx =
+        null;
 
     try {
 
-        ctx.resume().catch(
-    error => {
+        ctx =
+            new AudioContext();
 
-        console.warn(
-            "Audio resume failed",
-            error
+
+        ctx.addEventListener(
+            "statechange",
+            () => onAudioStateChange(ctx)
         );
 
-    }
-);
+
+        showAudioDebug(
+            `Contexto creado · ${ctx.state} · ${ctx.sampleRate} Hz`
+        );
+
+
+        const resumePromise =
+            ctx.resume();
+
+
+        showAudioDebug(
+            `Solicitando audio · estado=${ctx.state}`
+        );
 
 
         // ----------------------------------------------------
@@ -2641,6 +2809,21 @@ async function startAudio() {
             );
 
 
+        await resumePromise;
+
+
+        if (
+            ctx.state !==
+            "running"
+        ) {
+
+            throw new Error(
+                `AudioContext sigue en estado ${ctx.state}`
+            );
+
+        }
+
+
         // ====================================================
         // EXPOSE
         // ====================================================
@@ -2721,6 +2904,11 @@ async function startAudio() {
             newTextureGain;
 
 
+        onAudioStateChange(
+            ctx
+        );
+
+
         nextCompositionTime =
             now +
             3.5;
@@ -2752,18 +2940,40 @@ async function startAudio() {
     }
     catch (error) {
 
-        console.error(
-            "Audio initialization failed:",
+        showAudioDebug(
+            "Falló la inicialización de audio",
             error
         );
 
+        if (audio === ctx) {
 
-        try {
-
-            await ctx.close();
+            audio =
+                null;
 
         }
-        catch (_) {}
+
+
+        if (
+            ctx &&
+            ctx.state !==
+            "closed"
+        ) {
+
+            try {
+
+                await ctx.close();
+
+            }
+            catch (closeError) {
+
+                console.warn(
+                    "No se pudo cerrar el contexto de audio",
+                    closeError
+                );
+
+            }
+
+        }
 
     }
 
@@ -5261,30 +5471,36 @@ window.addEventListener(
 
 window.addEventListener(
     "pointerdown",
-    () => {
+    event => {
 
-        startAudio();
+        if (
+            event.target instanceof Element &&
+            event.target.closest(
+                "#audio-start"
+            )
+        ) {
 
-
-        const threshold =
-            document.getElementById(
-                "threshold"
-            );
-
-
-        if (threshold) {
-
-            threshold.classList.add(
-                "hidden"
-            );
+            return;
 
         }
 
+
+        void startAudio();
+
     },
     {
-        once: true,
         passive: true
     }
+);
+
+
+audioStartButton?.addEventListener(
+    "click",
+    () => {
+
+        void startAudio();
+
+    },
 );
 
 
