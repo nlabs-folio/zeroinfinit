@@ -2098,7 +2098,7 @@ function enterSilence(
 // AUDIO SUPPORT
 // ============================================================
 
-function createNoiseBuffer(
+async function createNoiseBuffer(
     ctx
 ) {
 
@@ -2122,15 +2122,42 @@ function createNoiseBuffer(
 
 
     for (
-        let i = 0;
-        i < data.length;
-        i++
+        let start = 0;
+        start < data.length;
+        start += 16384
     ) {
 
-        data[i] =
-            Math.random() *
-            2 -
-            1;
+        const end =
+            Math.min(
+                data.length,
+                start + 16384
+            );
+
+
+        for (
+            let i = start;
+            i < end;
+            i++
+        ) {
+
+            data[i] =
+                Math.random() *
+                2 -
+                1;
+
+        }
+
+
+        if (end < data.length) {
+
+            await new Promise(
+                resolve => setTimeout(
+                    resolve,
+                    0
+                )
+            );
+
+        }
 
     }
 
@@ -2144,7 +2171,7 @@ function createNoiseBuffer(
 // REVERB
 // ============================================================
 
-function createReverbBuffer(
+async function createReverbBuffer(
     ctx,
     duration,
     decay
@@ -2178,27 +2205,54 @@ function createReverbBuffer(
 
 
         for (
-            let i = 0;
-            i < length;
-            i++
+            let start = 0;
+            start < length;
+            start += 16384
         ) {
 
-            const fade =
-                Math.pow(
-                    1 -
-                    i / length,
-                    decay
+            const end =
+                Math.min(
+                    length,
+                    start + 16384
                 );
 
 
-            data[i] =
-                (
-                    Math.random() *
-                    2 -
-                    1
-                )
-                *
-                fade;
+            for (
+                let i = start;
+                i < end;
+                i++
+            ) {
+
+                const fade =
+                    Math.pow(
+                        1 -
+                        i / length,
+                        decay
+                    );
+
+
+                data[i] =
+                    (
+                        Math.random() *
+                        2 -
+                        1
+                    )
+                    *
+                    fade;
+
+            }
+
+
+            if (end < length) {
+
+                await new Promise(
+                    resolve => setTimeout(
+                        resolve,
+                        0
+                    )
+                );
+
+            }
 
         }
 
@@ -2306,11 +2360,6 @@ async function startAudio() {
 
 
     if (audioStarting) {
-
-        showAudioDebug(
-            "Inicialización de audio en curso"
-        );
-
         return;
 
     }
@@ -2318,6 +2367,10 @@ async function startAudio() {
 
     audioStarting =
         true;
+
+    showAudioDebug(
+        "Iniciando el motor de audio…"
+    );
 
 
     const AudioContext =
@@ -2364,7 +2417,7 @@ async function startAudio() {
 
 
         showAudioDebug(
-            `Solicitando audio · estado=${ctx.state}`
+            `Preparando síntesis · AudioContext=${ctx.state}`
         );
 
 
@@ -2469,7 +2522,7 @@ async function startAudio() {
             ctx.createConvolver();
 
 
-        newReverb.buffer =
+        const reverbBufferPromise =
             createReverbBuffer(
                 ctx,
                 4.0,
@@ -2668,7 +2721,7 @@ async function startAudio() {
 
 
         noise.buffer =
-            createNoiseBuffer(
+            await createNoiseBuffer(
                 ctx
             );
 
@@ -2903,6 +2956,34 @@ async function startAudio() {
 
         textureGain =
             newTextureGain;
+
+        reverbBufferPromise
+            .then(
+                buffer => {
+
+                    if (
+                        audio === ctx &&
+                        ctx.state !==
+                        "closed"
+                    ) {
+
+                        newReverb.buffer =
+                            buffer;
+
+                    }
+
+                }
+            )
+            .catch(
+                error => {
+
+                    console.error(
+                        "No se pudo crear el buffer de reverberación",
+                        error
+                    );
+
+                }
+            );
 
 
         onAudioStateChange(
